@@ -1,0 +1,9 @@
+runtime/
+browser-host-thread.txt
+tray/bin/
+tray/obj/
+node_modules/
+*.log
+*.user
+*.suo
+

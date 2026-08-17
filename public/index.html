@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>对话记录管理器</title>
+  <link rel="icon" href="/icon.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="/icon.png" alt="" width="32" height="32">
+        <div>
+          <h1>对话记录</h1>
+          <p id="summary">正在连接本机 Codex</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <label class="search-wrap">
+          <span aria-hidden="true">⌕</span>
+          <input id="search" type="search" placeholder="搜索标题或项目" autocomplete="off">
+        </label>
+        <button id="refreshButton" class="button button-secondary button-refresh" type="button" title="刷新对话列表（F5）" aria-label="刷新对话列表">
+          <span class="refresh-icon" aria-hidden="true">↻</span>
+          <span>刷新列表</span>
+        </button>
+        <button id="refreshChatGptButton" class="button button-secondary button-chatgpt-refresh" type="button" title="重新加载 ChatGPT 主窗口的对话列表">
+          <span class="refresh-icon" aria-hidden="true">↻</span>
+          <span>刷新 ChatGPT</span>
+        </button>
+        <button id="stopButton" class="button button-warning button-stop" type="button" disabled title="停止所选对话中当前连接可控制的活动任务">
+          <span aria-hidden="true">■</span>
+          <span>停止任务</span>
+        </button>
+        <button id="assignButton" class="button button-secondary" type="button" disabled title="将所选对话移入或移出项目">归入项目</button>
+        <button id="memoryButton" class="button button-secondary" type="button" title="管理记忆组与共享范围">记忆管理</button>
+        <button id="projectsButton" class="button button-secondary" type="button" title="合并或拆分项目">项目编排</button>
+        <button id="deleteButton" class="button button-danger" type="button" disabled>删除</button>
+      </div>
+    </header>
+
+    <main id="content" class="content" aria-live="polite">
+      <div class="loading-state">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>正在读取对话记录</span>
+      </div>
+    </main>
+
+    <footer class="statusbar">
+      <span id="selectionStatus">未选择任务</span>
+      <span id="connectionStatus">本机连接</span>
+    </footer>
+  </div>
+
+  <div id="contextMenu" class="context-menu" role="menu" hidden>
+    <button id="contextStop" class="context-stop" role="menuitem" type="button">停止任务</button>
+    <button id="contextAssign" role="menuitem" type="button">归入项目</button>
+    <button id="contextMemory" role="menuitem" type="button">共享记忆</button>
+    <button id="contextDelete" role="menuitem" type="button">删除</button>
+  </div>
+
+  <dialog id="assignDialog" class="dialog compact-dialog">
+    <form method="dialog">
+      <div class="dialog-heading"><h2>调整项目归属</h2><p id="assignDescription"></p></div>
+      <label class="field-label" for="assignProject">目标项目</label>
+      <select id="assignProject" class="field-control"></select>
+      <label class="field-label" for="newProjectName">或新建项目</label>
+      <input id="newProjectName" class="field-control" type="text" maxlength="80" placeholder="例如：2026 春季实验">
+      <div id="assignError" class="dialog-error" hidden></div>
+      <div class="dialog-actions"><button class="button button-secondary" value="cancel">取消</button><button id="confirmAssign" class="button button-primary" value="default" type="button">保存归属</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="projectsDialog" class="dialog wide-dialog">
+    <form method="dialog">
+      <div class="dialog-heading"><h2>项目编排</h2><p>合并会把来源项目下的全部对话归入新项目；拆分会把母项目的对话按你指定的子项目重新归类。</p></div>
+      <section class="manager-section"><div class="section-heading"><h3>合并项目</h3><span id="mergeHint">请选择至少两个</span></div><div id="mergeProjects" class="project-picker"></div><div class="inline-form"><input id="mergeName" class="field-control" type="text" maxlength="80" placeholder="新项目名称"><button id="confirmMerge" class="button button-primary" type="button">合并为新项目</button></div></section>
+      <section class="manager-section"><div class="section-heading"><h3>拆分母项目</h3><span>生成子项目</span></div><div class="split-grid"><select id="splitParent" class="field-control"></select><input id="splitChildren" class="field-control" type="text" maxlength="240" placeholder="子项目名称，用逗号分隔"></div><div id="splitAssignments" class="split-assignments"></div><button id="confirmSplit" class="button button-primary" type="button">拆分为子项目</button></section>
+      <section class="manager-section"><div class="section-heading"><h3>记忆组概览</h3><span>最近建立</span></div><div id="memoryGroups" class="memory-groups"></div></section>
+      <div id="projectsError" class="dialog-error" hidden></div>
+      <div class="dialog-actions"><button class="button button-secondary" value="cancel">关闭</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="memoryDialog" class="dialog wide-dialog">
+    <form method="dialog">
+      <div class="dialog-heading"><h2>记忆管理</h2><p>建立新的共享范围，或取消已有记忆组的共享。取消共享不会删除原始对话。</p></div>
+      <section class="manager-section memory-manage-section"><div class="section-heading"><h3>已有记忆组</h3><span>取消共享</span></div><div id="memoryGroupsManage" class="memory-groups"></div></section>
+      <label class="field-label" for="memoryName">记忆组名称</label><input id="memoryName" class="field-control" type="text" maxlength="80" placeholder="例如：论文写作上下文">
+      <div class="memory-layout"><div><div class="section-heading"><h3>项目范围</h3><span>可多选</span></div><div id="memoryProjects" class="project-picker"></div></div><div><div class="section-heading"><h3>独立对话</h3><span id="memoryThreadHint"></span></div><div id="memoryThreads" class="memory-thread-picker"></div></div></div>
+      <div id="memoryError" class="dialog-error" hidden></div>
+      <div class="dialog-actions"><button class="button button-secondary" value="cancel">关闭</button><button id="confirmMemory" class="button button-primary" value="default" type="button">建立记忆组</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="stopDialog" class="dialog">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <h2 id="stopDialogTitle">停止所选对话的活动任务？</h2>
+        <p id="stopDialogDescription"></p>
+      </div>
+      <div id="stopDialogList" class="dialog-list"></div>
+      <div id="stopDialogError" class="dialog-error" hidden></div>
+      <div class="dialog-actions">
+        <button class="button button-secondary" value="cancel">取消</button>
+        <button id="confirmStop" class="button button-warning" value="default" type="button">停止并释放占用</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="deleteDialog" class="dialog">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <h2 id="dialogTitle">永久删除对话？</h2>
+        <p id="dialogDescription"></p>
+      </div>
+      <div id="dialogList" class="dialog-list"></div>
+      <div id="dialogError" class="dialog-error" hidden></div>
+      <div id="forceDeleteWarning" class="dialog-warning" hidden>
+        写锁由 ChatGPT 主后台持有。强制删除会短暂重启 Codex 后台，中断所有正在生成的对话，然后立即永久删除上述记录。
+      </div>
+      <div class="dialog-actions">
+        <button class="button button-secondary" value="cancel">取消</button>
+        <button id="forceDelete" class="button button-warning" type="button" hidden>重启后台并删除</button>
+        <button id="confirmDelete" class="button button-danger" value="default" type="button">永久删除</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

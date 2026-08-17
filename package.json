@@ -1,0 +1,9 @@
+{
+  "name": "codex-chat-task-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "本机 Codex 对话记录管理器",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
